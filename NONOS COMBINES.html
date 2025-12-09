@@ -1,0 +1,325 @@
+<<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Les Nonos de Bruno, ou les Bronos ❤️</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0; padding: 10px;
+  background: #fafafa;
+  display: flex; flex-direction: column; align-items: center;
+}
+h1 { text-align: center; }
+table.nonogram { border-collapse: collapse; margin: 10px; }
+td.cell {
+  width: 25px; height: 25px;
+  border: 1px solid #aaa;
+  text-align: center; vertical-align: middle;
+  touch-action: manipulation;
+  font-size: 18px; cursor: pointer; user-select: none;
+}
+td.cell.filled { background: black; color: white; }
+td.cell.triangle::after { content: "▲"; color: orange; }
+td.cell.cross::after { content: "✖"; color: red; }
+
+td.row-clues, td.col-clues {
+  text-align: right; font-size: 12px; padding: 2px;
+}
+td.col-clues div { writing-mode: vertical-rl; transform: rotate(180deg); }
+
+td.cell.cursor { outline: 3px solid #4caf50; z-index: 10; }
+
+#controls { display: flex; flex-direction: column; align-items: center; margin: 10px; }
+#arrows {
+  display: grid; grid-template-columns: 40px 40px 40px; grid-template-rows: 40px 40px 40px; gap: 5px;
+}
+.arrow {
+  width: 40px; height: 40px;
+  background: #eee;
+  border: 1px solid #ccc;
+  display: flex; justify-content: center; align-items: center;
+  cursor: pointer; font-weight: bold; user-select: none;
+}
+#crossBtn { margin-top: 10px; padding: 5px 10px; cursor: pointer; }
+#puzzleSelector { margin-bottom: 10px; padding:5px; }
+</style>
+</head>
+<body>
+
+<h1 id="title">Les Nonos de Bruno, ou les Bronos ❤️</h1>
+<select id="puzzleSelector">
+  <option value="nono1">Nono 1 ❤️</option>
+  <option value="nono2">Nono 2 ❤️</option>
+</select>
+
+<div id="controls">
+  <div id="arrows">
+    <div></div><div class="arrow" id="up">↑</div><div></div>
+    <div class="arrow" id="left">←</div><div></div><div class="arrow" id="right">→</div>
+    <div></div><div class="arrow" id="down">↓</div>
+  </div>
+  <button id="crossBtn">Mode Croix</button>
+<button id="resetBtn">Reset</button>
+</div>
+
+<div id="game"></div>
+
+<script>
+// ---------------- Données ----------------
+const puzzles = {
+  nono1: {"clues": {
+    "columns": [
+      [1, 1],
+      [1, 2, 1, 2],
+      [1, 1],
+      [1, 3, 1],
+      [2, 3, 2, 2],
+      [5, 2, 3, 9],
+      [5, 3, 1, 1, 3, 2],
+      [5, 1, 5, 1],
+      [4, 2, 3],
+      [4, 5, 4],
+      [4, 3, 6, 1],
+      [1, 5, 1, 2, 2],
+      [1, 5, 4, 4, 1],
+      [2, 1, 2, 1, 4, 1],
+      [1, 2, 4, 2, 2],
+      [2, 1, 1, 2, 1],
+      [2, 2, 5, 4, 2, 2],
+      [5, 1, 7, 1],
+      [2, 1, 1, 2, 1],
+      [1, 3, 2, 4, 2, 6, 1],
+      [1, 4, 1, 2, 5, 2, 2, 1],
+      [1, 9, 4, 1, 2, 1, 1],
+      [7, 1, 2, 1, 4, 1, 1, 2],
+      [2, 1, 5, 1, 1, 1],
+      [1, 1, 3, 2, 1, 1],
+      [1, 1, 3, 1, 3],
+      [2, 3, 2, 2],
+      [3, 2],
+      [2, 1],
+      [5],
+      [2, 2, 7, 1, 3],
+      [5, 2, 2],
+      [7, 5],
+      [6, 7, 1, 5],
+      [4, 1, 7],
+      [2, 1, 5],
+      [1, 2, 2, 3],
+      [1, 1],
+      [2, 1],
+      [1]
+    ],
+    "rows": [
+      [1, 1],
+      [1, 2, 2, 2, 1, 1],
+      [1, 8, 1],
+      [1, 5, 2, 5, 1],
+      [2, 1, 6],
+      [1, 4, 1, 1, 5],
+      [2, 1, 1, 4, 1, 3],
+      [2, 1, 2, 1, 3, 1],
+      [2, 2, 7, 2, 1],
+      [3, 1, 1, 3, 1],
+      [2, 1, 1, 1, 2, 3, 1],
+      [1, 1, 1, 1, 2, 3, 1],
+      [2, 1, 5, 1, 2, 1],
+      [1, 4, 1, 1, 1, 1],
+      [1, 2, 1, 1, 1, 8, 2, 2],
+      [3, 1, 1, 1, 1, 1],
+      [1, 1, 2, 1, 3, 1],
+      [1, 1, 2, 1, 2, 1, 1],
+      [1, 3, 5],
+      [1, 1, 6, 2, 1],
+      [2, 1, 4, 1, 1, 1],
+      [1, 1, 3, 2, 1, 1, 1],
+      [1, 1, 3, 6, 1, 1],
+      [1, 2, 1, 1, 2, 1, 1],
+      [2, 3, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 3, 1],
+      [2, 1, 2, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 2, 1],
+      [1, 1, 1, 2, 1, 1, 1, 1],
+      [1, 1, 3, 2, 3, 1, 2, 2],
+      [1, 2, 2, 2, 3, 3, 2, 1, 2],
+      [1, 2, 2, 2, 2, 1, 3, 3],
+      [1, 2, 1, 1, 1, 5],
+      [1, 5, 6, 7],
+      [3, 1, 2, 4, 1, 5],
+      [1, 3, 3, 1, 1, 3],
+      [1, 4, 3, 2],
+      [2]
+    ]
+  },
+  "solution": [
+    [false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false],
+    [true, false, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true, false, false, true, true, false, false, true, false, true],
+    [false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, true, true, true, false, false, true, false],
+    [false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, false, false, false, false, false, true, true, false, true, true, true, true, true, false, false, true, false],
+    [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true, false, false, false, true, false, false, false, false, false, false, true, true, true, true, true, true, false, false, false, false, false],
+    [false, false, false, false, false, true, false, false, false, false, true, true, true, true, false, false, false, true, false, false, false, false, true, false, false, false, false, false, false, true, true, true, true, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, true, false, false, false, true, false, false, true, false, false, true, true, true, true, false, false, true, false, false, false, false, false, false, false, false, true, true, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, true, false, false, false, true, false, false, false, false, false, true, true, false, true, false, false, true, true, true, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false],
+    [false, false, false, false, false, true, true, false, false, false, true, true, false, false, false, false, false, true, true, true, true, true, true, true, false, true, true, false, false, false, false, false, true, false, false, false, false, false, false, false],
+    [false, false, false, false, true, true, true, false, false, false, false, true, false, false, false, false, true, false, false, false, true, true, true, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, true, true, false, true, false, false, true, false, true, false, false, false, true, true, false, false, true, true, true, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, true, false, false, false, true, false, true, false, true, false, false, true, true, false, false, false, true, true, true, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, true, true, false, false, true, false, true, true, true, true, true, false, false, false, false, false, false, false, true, false, false, false, false, true, true, false, false, false, false, false, false, false, false, true, false, false, false],
+    [false, false, false, false, true, false, false, true, true, true, true, false, true, false, false, false, false, false, false, false, false, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false],
+    [false, false, false, false, true, false, false, true, true, false, true, false, true, false, false, false, true, false, false, true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, true, true, false, true, true, false],
+    [false, false, false, false, false, false, true, true, true, false, false, false, true, false, false, false, true, false, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false],
+    [false, false, false, false, false, false, true, false, true, false, false, false, true, true, false, false, true, false, false, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false],
+    [false, false, false, false, false, false, true, false, false, true, false, false, false, true, true, false, true, false, false, true, true, false, false, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, false, false, false, false, false, false, true, false, false, false, false, true, true, true, false, false, false, false, false, false, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, false, false, true, false, false, false, true, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, true, false, true, true, false, false, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, true, true, false, false, false, true, false, false, false, false, false, false, false, false, false, false, true, true, true, true, false, true, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, true, false, false, false, false, true, false, false, false, false, false, false, true, true, true, false, true, true, false, true, false, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, false, false, true, false, false, false, false, false, true, true, true, false, true, true, true, true, true, true, false, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, false, true, true, false, false, false, false, false, true, false, true, false, false, true, true, false, false, false, false, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, true, false, false, false, false, false, true, true, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, false, false, false, false, false, false, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, true, true, true, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false],
+    [false, false, false, false, false, false, true, true, false, false, false, false, true, false, false, false, false, false, false, true, true, false, true, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false],
+    [false, false, false, false, false, true, false, true, false, false, false, false, false, false, false, false, false, true, false, true, false, false, true, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false],
+    [false, false, false, false, false, true, false, true, false, false, false, false, false, false, false, false, false, true, false, true, false, true, true, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, true, false, false, false, true, false, true, false, false, false, false, false, true, true, false, false, true, false, true, false, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    [true, false, true, false, false, true, true, true, false, false, true, true, false, true, true, true, false, true, false, true, true, false, false, false, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+    [false, true, false, false, false, true, true, false, false, true, true, false, true, true, false, true, true, true, false, true, true, true, false, true, true, false, false, false, false, false, false, true, false, false, true, true, false, false, false, false],
+    [false, true, false, false, false, true, true, false, false, true, true, false, true, true, false, false, true, true, false, false, false, false, true, false, false, false, false, false, false, false, true, true, true, false, true, true, true, false, false, false],
+    [false, false, false, false, false, true, false, false, false, true, true, false, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, true, false, true, true, true, true, true, false, false, false],
+    [false, false, false, false, false, true, false, false, true, true, true, true, true, false, false, false, false, false, false, false, true, true, true, true, true, true, false, false, false, false, true, true, true, true, true, true, true, false, false, false],
+    [false, false, false, false, true, true, true, false, true, false, true, true, false, false, false, false, true, true, true, true, false, false, false, false, false, true, false, false, false, false, false, true, true, true, true, true, false, false, false, false],
+    [false, false, false, false, true, false, true, true, true, false, false, false, false, false, true, true, true, false, false, false, false, false, true, false, false, true, false, false, false, false, false, false, true, true, true, false, false, false, false, false],
+    [false, false, false, true, false, false, false, false, false, false, false, true, true, true, true, false, false, false, false, false, false, false, true, true, true, false, false, false, false, false, false, false, false, true, true, false, false, false, false, false],
+    [false, false, false, false, false, false, false, false, false, false, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+  ]
+},
+  nono2: {"clues":{"columns":[[7,9,28],[1,6,9,29],[2,11,2,15,4],[5,5,1,5,13,9],[3,1,3,2,5,3,11,10],[1,7,6,4,10,10],[3,9,11,6,5],[3,7,1,9,16,3,2],[3,3,6,16,3,2],[13,6,2,8,2,3],[1,9,7,2,3,6,2,2,3],[13,5,1,1,2,7,1,1,2,3],[5,4,1,6,12,2,3],[4,1,3,6,16,4,4],[3,3,5,4,15,3,4],[4,3,3,4,15,2,4],[4,1,2,7,5,10,2,4],[5,5,7,5,6,3,4],[4,15,6,13,4,1],[19,2,7,2,3],[1,11,7,2,3,5,2,4],[9,9,2,3,4,3,1,3,1],[6,11,3,1,3,1,1,1,2],[3,12,2,3,3,3,5],[1,15,4,8,8,6],[19,4,10,3,4],[8,9,6,2,2,1,4],[6,5,4,9,1,5,4],[5,6,3,1,1,14,3,4],[2,8,3,2,10,5,2,4],[4,7,10,10,5,2,4],[4,6,2,9,4,3,4],[18,7,3,4],[5,10,10,6,3,4],[5,7,6,8,6,4,4],[5,7,3,4,7,2,4,4],[4,8,4,3,7,2,1,1,4,4],[2,4,1,9,2,2,4,3],[1,6,4,15,5,3],[15,4,10,5,3],[17,5,2,7,4,1,3],[16,4,4,5,6,1,1,3],[2,13,4,4,5,2,3,3],[1,3,4,27,2,1,3],[4,4,2,23,3,4],[4,4,2,21,11],[5,5,3,19,13],[4,5,5,5,25],[4,6,5,5,24],[4,6,6,3,25]],"rows":[[3,3,4,4,9,3,9,4],[3,4,9,3,4,3,4,4,5],[1,21,12,3,6],[5,14,12,11],[4,2,4,1,4,5,4,8],[3,3,3,3,5,4,2,3,6,2],[3,4,3,2,4,3,2,2,1,5,4],[3,3,4,2,5,4,2,1,2,12],[4,3,4,6,3,4,1,3,12],[6,5,5,3,4,5,12],[7,4,1,4,4,4,5,12],[7,2,1,2,4,4,4,5,5],[4,1,2,1,3,3,4,3,6,11],[3,1,3,3,2,4,1,6,11],[2,1,1,3,3,6,5,7,4],[2,1,1,2,4,13,3,5,3],[2,15,18,1,3,3],[39,5,1],[28,1,4,8],[1,20,1,1,1,9],[12,2,3,3,1,2,4,11],[8,2,1,2,4,2,3,3,7],[3,2,1,1,1,2,4,2,1,2,2,7],[3,4,2,2,1,2,3,2,1,1,1,5,1],[3,4,2,2,3,1,2,1,6],[3,3,1,2,32,1],[3,1,1,38],[4,12,17,1,7],[17,2,16,7],[9,1,4,1,2,8,8,8],[9,7,2,9,17],[10,8,4,5,17],[19,1,9,2,12],[19,2,7,14],[6,19,3,8,7],[2,3,18,1,3,1,1,7],[2,3,10,7,1,4,2,1,1,1,3,3],[2,3,7,2,2,1,1,4,2,1,1,2,4],[2,2,3,1,2,2,2,1,5,2,2,2,1,4],[2,1,2,1,2,2,1,1,3,2,3,2,5],[2,2,2,1,2,1,1,1,2,1,10],[2,3,2,2,1,1,1,1,16],[2,3,1,1,2,1,3,1,2,9,6],[2,3,1,9,1,13,2,5],[2,3,13,1,16,2,5],[2,9,1,1,2,5,5],[8,6,2,14,6],[7,9,3,27],[18,2,28],[50]]},"solution":[[false,true,true,true,false,false,true,true,true,false,true,true,true,true,false,true,true,true,true,false,true,true,true,true,true,true,true,true,true,false,true,true,true,false,false,true,true,true,true,true,true,true,true,true,false,false,true,true,true,true],[false,false,true,true,true,false,true,true,true,true,false,true,true,true,true,true,true,true,true,true,false,true,true,true,false,true,true,true,true,false,true,true,true,false,true,true,true,true,false,true,true,true,true,false,false,true,true,true,true,true],[true,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,true,false,false,true,true,true,true,true,true],[true,true,true,true,true,false,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,false,false,true,true,false,true,true,true,true,false,false,false,false,true,false,true,true,true,true,false,true,true,true,true,true,false,false,false,true,true,true,true,false,false,false,true,true,true,true,true,true,true,true,false,false,false],[true,true,true,false,false,true,true,true,false,true,true,true,false,false,true,true,true,false,true,true,true,true,true,false,true,true,true,true,false,true,true,false,true,true,true,false,false,false,false,true,true,true,true,true,true,false,false,false,true,true],[true,true,true,false,true,true,true,true,false,true,true,true,false,false,true,true,false,false,true,true,true,true,false,false,true,true,true,false,false,true,true,false,true,true,false,false,true,false,true,true,true,true,true,false,false,false,true,true,true,true],[true,true,true,false,false,true,true,true,false,true,true,true,true,false,true,true,false,true,true,true,true,true,false,true,true,true,true,false,false,true,true,false,true,false,false,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,false,true,true,true,false,true,true,true,true,false,false,false,true,true,true,true,true,true,false,true,true,true,false,true,true,true,true,false,true,false,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true],[false,false,true,true,true,true,true,true,false,true,true,true,true,true,false,false,true,true,true,true,true,false,false,true,true,true,false,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true],[false,true,true,true,true,true,true,true,false,true,true,true,true,false,true,false,false,true,true,true,true,false,true,true,true,true,false,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,false,true,true,false,true,false,false,true,true,false,true,true,true,true,false,true,true,true,true,false,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,false,false,false,false,false,false,false],[true,true,true,true,false,false,true,false,true,true,false,true,false,true,true,true,false,false,true,true,true,false,true,true,true,true,false,true,true,true,false,true,true,true,true,true,true,false,false,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,false,true,false,false,true,true,true,false,false,false,true,true,true,false,false,true,true,false,false,true,true,true,true,false,false,true,false,false,true,true,true,true,true,true,false,false,true,true,true,true,true,true,true,true,true,true,true],[true,true,false,false,true,false,false,false,false,false,true,false,true,true,true,false,false,true,true,true,false,true,true,true,true,true,true,false,false,false,true,true,true,true,true,false,false,true,true,true,true,true,true,true,false,false,true,true,true,true],[true,true,false,true,false,false,true,false,false,true,true,false,false,false,false,false,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,true,false,true,true,true,true,true,false,false,true,true,true],[true,true,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,false,false,true,true,true,false,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,true,true,true,true,true,false,false,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,false,false,true,true,true,true,false,false,false,true,true,true,true,true,true,true,true,false,false],[true,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,true,false,false,false,true,false,false,false,true,false,false,false,false,false,true,true,true,true,true,true,true,true,true,false],[false,false,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,false,false,true,true,true,false,true,true,true,false,true,false,true,true,false,false,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true],[false,true,true,true,true,true,true,true,true,false,false,false,true,true,false,false,true,false,false,false,true,true,false,true,true,true,true,false,false,false,true,true,false,false,true,true,true,false,false,true,true,true,false,true,true,true,true,true,true,true],[true,true,true,false,false,false,true,true,false,false,false,true,false,false,true,false,false,false,true,false,true,true,false,true,true,true,true,false,false,true,true,false,true,false,false,true,true,false,false,true,true,false,false,true,true,true,true,true,true,true],[true,true,true,false,true,true,true,true,false,false,false,false,false,true,true,false,false,true,true,false,true,false,false,false,true,true,false,false,true,true,true,false,true,true,false,true,false,true,false,true,false,false,true,true,true,true,true,false,true,false],[true,true,true,false,true,true,true,true,false,false,true,true,false,true,true,false,true,true,true,false,false,false,true,false,false,false,false,false,false,false,false,false,true,true,false,false,false,true,false,false,false,true,true,true,true,true,true,false,false,false],[true,true,true,false,true,true,true,false,false,false,true,false,false,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true],[true,true,true,false,false,true,false,false,true,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,false,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,true,true,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,false,true,false,true,true,true,true,false,false,true,false,true,true,false,false,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,false,false,false,true,true,true,true,true,true,true,false,true,true,false,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,false,false,false,true,true,true,true,false,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,false,false,true,true,true,true,true,true,true,true,true,false,true,true,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,false,false,false,true,true,true,true,true,true,true,false,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,true,false,false,false,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true],[true,true,false,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,true,false,false,false,false,true,true,true,false,false,true,false,true,false,false,true,true,true,true,true,true,true],[true,true,false,true,true,true,false,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,false,true,false,true,true,true,true,false,true,true,false,true,false,true,false,false,true,false,true,true,true,false,true,true,true],[true,true,false,true,true,true,false,true,true,true,true,true,true,true,false,true,true,false,true,true,false,false,false,false,true,false,true,false,true,true,true,true,false,true,true,false,false,false,true,false,false,true,false,true,true,false,true,true,true,true],[true,true,false,true,true,false,false,true,true,true,false,false,false,true,false,true,true,false,true,true,false,true,true,false,true,false,false,true,true,true,true,true,false,true,true,false,false,true,true,false,true,true,false,true,false,false,true,true,true,true],[true,true,false,true,false,false,false,true,true,false,false,true,false,false,false,true,true,false,true,true,false,true,false,false,true,false,false,false,false,true,true,true,false,true,true,false,true,true,true,false,true,true,false,false,false,true,true,true,true,true],[true,true,false,false,true,true,false,true,true,false,false,false,false,false,false,true,false,false,true,true,false,true,false,false,true,false,false,true,false,true,true,false,false,true,false,false,false,false,false,false,true,true,true,true,true,true,true,true,true,true],[true,true,false,true,true,true,false,true,true,false,true,true,false,true,false,false,false,false,true,false,false,false,false,false,true,false,false,true,false,false,false,false,false,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,false,true,true,true,false,true,false,false,true,false,false,true,true,false,false,true,false,false,true,true,true,false,false,true,false,true,true,false,false,true,true,true,true,true,true,true,true,true,false,false,false,false,true,true,true,true,true,true],[true,true,false,true,true,true,false,false,true,false,false,false,true,true,true,true,true,true,true,true,true,false,false,false,false,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,false,false,true,true,true,true,true],[true,true,false,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,true,true,false,true,true,true,true,true],[true,true,false,true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,true,false,false,true,false,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,true,true,true,true,true,false,false,true,true,true,true,true],[true,true,true,true,true,true,true,true,false,false,false,false,false,true,true,true,true,true,true,false,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,true,true,true,true,true,true],[true,true,true,true,true,true,true,false,false,true,true,true,true,true,true,true,true,true,false,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]]}
+};
+
+let currentPuzzle = 'nono1';
+let crossMode = false;
+let cursor = {r:0,c:0};
+let cells = [];
+
+// ---------------- Création du tableau ----------------
+function buildGrid(puzzleName){
+  const data = puzzles[puzzleName];
+  const rows = data.clues.rows;
+  const cols = data.clues.columns;
+  const height = rows.length;
+  const width = cols.length;
+
+  const gameDiv = document.getElementById("game");
+  gameDiv.innerHTML = ''; // clear previous
+  const table = document.createElement("table"); table.className="nonogram";
+  cells = [];
+
+  // Ligne indices colonnes
+  {
+    const tr = document.createElement("tr");
+    const empty = document.createElement("td"); empty.style.width="80px"; empty.style.height="80px"; tr.appendChild(empty);
+    for(const col of cols){
+      const td = document.createElement("td"); td.className="col-clues";
+      const div = document.createElement("div"); div.textContent = col.join(" "); td.appendChild(div);
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+
+  // Lignes puzzle
+  rows.forEach((rowClue,r)=>{
+    const tr = document.createElement("tr");
+    const clueTd = document.createElement("td"); clueTd.className="row-clues"; clueTd.textContent=rowClue.join(" "); tr.appendChild(clueTd);
+    cells[r]=[];
+    for(let c=0;c<width;c++){
+      const td = document.createElement("td"); td.className="cell";
+      // Load state from localStorage
+      const saved = JSON.parse(localStorage.getItem(puzzleName)) || {};
+      const cellState = saved[`${r},${c}`];
+      if(cellState) td.classList.add(cellState);
+
+      td.addEventListener("click",()=>{
+        if(crossMode){
+          td.classList.remove("filled","triangle"); td.classList.toggle("cross");
+        }else{
+          if(td.classList.contains("filled")) td.classList.remove("filled");
+          else if(td.classList.contains("triangle")) td.classList.remove("triangle");
+          else td.classList.add("filled");
+        }
+        saveState();
+      });
+      td.addEventListener("dblclick",(e)=>{
+        if(!crossMode){
+          td.classList.remove("filled"); td.classList.toggle("triangle");
+          saveState();
+        }
+      });
+      cells[r][c]=td;
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  });
+
+  gameDiv.appendChild(table);
+  cursor = {r:0,c:0};
+  updateCursor();
+}
+
+// ---------------- Curseur ----------------
+function updateCursor(){
+  for(let r=0;r<cells.length;r++)
+    for(let c=0;c<cells[0].length;c++)
+      cells[r][c].classList.remove("cursor");
+  if(cells[cursor.r] && cells[cursor.r][cursor.c])
+    cells[cursor.r][cursor.c].classList.add("cursor");
+}
+
+// ---------------- Flèches ----------------
+document.getElementById("up").addEventListener("click",()=>{ cursor.r=Math.max(0,cursor.r-1); updateCursor(); });
+document.getElementById("down").addEventListener("click",()=>{ cursor.r=Math.min(cells.length-1,cursor.r+1); updateCursor(); });
+document.getElementById("left").addEventListener("click",()=>{ cursor.c=Math.max(0,cursor.c-1); updateCursor(); });
+document.getElementById("right").addEventListener("click",()=>{ cursor.c=Math.min(cells[0].length-1,cursor.c+1); updateCursor(); });
+
+// ---------------- Mode croix ----------------
+document.getElementById("crossBtn").addEventListener("click",()=>{
+  crossMode=!crossMode;
+  document.getElementById("crossBtn").textContent = crossMode ? "Croix activée" : "Mode Croix";
+});
+
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  for(let r=0; r<cells.length; r++){
+    for(let c=0; c<cells[0].length; c++){
+      cells[r][c].classList.remove("filled","triangle","cross");
+    }
+  }
+});
+
+// ---------------- Sélecteur de puzzle ----------------
+document.getElementById("puzzleSelector").addEventListener("change", e=>{
+  currentPuzzle = e.target.value;
+  document.getElementById("title").textContent = currentPuzzle === "nono1" ? "Nono 1 ❤️" : "Nono 2 ❤️";
+  buildGrid(currentPuzzle);
+});
+
+// ---------------- Sauvegarde ----------------
+function saveState(){
+  const state = {};
+  for(let r=0;r<cells.length;r++){
+    for(let c=0;c<cells[0].length;c++){
+      const cls = ['filled','triangle','cross'].find(cl=>cells[r][c].classList.contains(cl));
+      if(cls) state[`${r},${c}`] = cls;
+    }
+  }
+  localStorage.setItem(currentPuzzle, JSON.stringify(state));
+}
+
+// ---------------- Initialisation ----------------
+buildGrid(currentPuzzle);
+</script>
+</body>
+</html>
